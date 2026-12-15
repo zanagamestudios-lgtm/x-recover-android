@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 
 import '../demo.dart';
 import 'adb.dart';
+import 'fs_utils.dart';
 import 'layout.dart';
 
 class AppInfo {
@@ -108,7 +109,7 @@ class AppService {
   Future<bool> backup(AppInfo app, String deviceRoot,
       {void Function(Process)? onProcess}) async {
     final layout = await Layout.forBackup(deviceRoot);
-    final dir = Directory(p.join(layout.appsDir(deviceRoot), app.package));
+    final dir = Directory(p.join(layout.appsDir(deviceRoot), safeName(app.package)));
     final infoFile = File(p.join(dir.path, layout.appInfoFile));
     if (await infoFile.exists()) {
       try {
@@ -128,7 +129,9 @@ class AppService {
     await tmp.create(recursive: true);
     final files = <String>[];
     for (final src in paths) {
-      final name = p.posix.basename(src);
+      // The path comes from the phone: keep only a safe file name inside tmp.
+      final name = safeName(p.posix.basename(src));
+      if (!p.isWithin(tmp.path, p.join(tmp.path, name))) continue;
       final proc = await _adb.start(['pull', src, p.join(tmp.path, name)], serial: serial);
       onProcess?.call(proc);
       proc.stderr.drain<void>();
